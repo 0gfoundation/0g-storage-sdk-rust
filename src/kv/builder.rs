@@ -139,7 +139,6 @@ impl StreamDataBuilder {
     pub fn set(&mut self, stream_id: H256, key: &[u8], data: Vec<u8>) -> &mut Self {
         self.add_stream_id(stream_id);
         let key_hex = format!("0x{}", hex_encode(key));
-        println!("key hex: {:?}", key_hex);
         self.writes
             .entry(stream_id)
             .or_default()
