@@ -139,7 +139,6 @@ impl StreamDataBuilder {
     pub fn set(&mut self, stream_id: H256, key: &[u8], data: Vec<u8>) -> &mut Self {
         self.add_stream_id(stream_id);
         let key_hex = format!("0x{}", hex_encode(key));
-        println!("key hex: {:?}", key_hex);
         self.writes
             .entry(stream_id)
             .or_default()
@@ -193,6 +192,74 @@ impl StreamDataBuilder {
             Some(key),
         )
     }
+
+    pub fn grant_writer_role(&mut self, stream_id: H256, account: Address) -> &mut Self {
+        self.with_control(
+            AccessControlType::GrantWriteRole,
+            stream_id,
+            Some(account),
+            None,
+        )
+    }
+
+    pub fn revoke_writer_role(&mut self, stream_id: H256, account: Address) -> &mut Self {
+        self.with_control(
+            AccessControlType::RevokeWriteRole,
+            stream_id,
+            Some(account),
+            None,
+        )
+    }
+
+    pub fn renounce_writer_role(&mut self, stream_id: H256) -> &mut Self {
+        self.with_control(AccessControlType::RenounceWriteRole, stream_id, None, None)
+    }
+
+    pub fn grant_special_writer_role(
+        &mut self,
+        stream_id: H256,
+        key: Vec<u8>,
+        account: Address,
+    ) -> &mut Self {
+        self.with_control(
+            AccessControlType::GrantSpecialWriteRole,
+            stream_id,
+            Some(account),
+            Some(key),
+        )
+    }
+
+    pub fn revoke_special_writer_role(
+        &mut self,
+        stream_id: H256,
+        key: Vec<u8>,
+        account: Address,
+    ) -> &mut Self {
+        self.with_control(
+            AccessControlType::RevokeSpecialWriteRole,
+            stream_id,
+            Some(account),
+            Some(key),
+        )
+    }
+
+    pub fn renounce_special_writer_role(&mut self, stream_id: H256, key: Vec<u8>) -> &mut Self {
+        self.with_control(
+            AccessControlType::RenounceSpecialWriteRole,
+            stream_id,
+            None,
+            Some(key),
+        )
+    }
+
+    pub fn set_key_to_normal(&mut self, stream_id: H256, key: Vec<u8>) -> &mut Self {
+        self.with_control(
+            AccessControlType::SetKeyToNormal,
+            stream_id,
+            None,
+            Some(key),
+        )
+    }
 }
 
 fn create_tags(stream_ids: &[H256]) -> Vec<u8> {
@@ -208,4 +275,28 @@ fn create_tags(stream_ids: &[H256]) -> Vec<u8> {
     }
 
     result
+}
+
+#[cfg(test)]
+mod acl_method_tests {
+    use super::*;
+    use ethers::types::{Address, H256};
+
+    #[test]
+    fn full_acl_surface_builds() {
+        let sid = H256::repeat_byte(1);
+        let acct = Address::repeat_byte(2);
+        let mut b = StreamDataBuilder::new(0);
+        b.grant_writer_role(sid, acct)
+            .revoke_writer_role(sid, acct)
+            .renounce_writer_role(sid)
+            .grant_special_writer_role(sid, vec![7], acct)
+            .revoke_special_writer_role(sid, vec![7], acct)
+            .renounce_special_writer_role(sid, vec![7])
+            .set_key_to_normal(sid, vec![7]);
+        let data = b.build(None).unwrap();
+        assert_eq!(data.controls.len(), 7);
+        // every op tagged the stream id
+        assert!(b.build_tags(None).len() >= 64);
+    }
 }
